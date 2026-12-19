@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MakanHemat AI — Rekomendasi & Optimasi Rute Sekitar UMMI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">AI</div>
+      <div>
+        <h1>MakanHemat <span>UMMI</span></h1>
+        <p>Forward Chaining • BFS • UCS • A* (Heuristik Haversine)</p>
+      </div>
+    </div>
+    <span class="pill-simulasi">Data Simulasi (Siap Diganti Survei)</span>
+  </header>
+
+  <main class="layout">
+    <aside class="panel panel-form">
+      <h2>Parameter Pencarian</h2>
+      <p class="subtitle">Atur anggaran, waktu istirahat, dan kondisi lapangan untuk menjalankan penalaran &amp; optimasi rute.</p>
+
+      <form id="searchForm">
+        <div class="field">
+          <label for="anggaran">Anggaran Maksimal (Rp)</label>
+          <input type="number" id="anggaran" value="18000" min="5000" max="100000" step="1000" />
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="durasi">Istirahat (menit)</label>
+            <input type="number" id="durasi" value="45" min="10" max="180" step="5" />
+          </div>
+          <div class="field">
+            <label for="jam">Jam Makan (0–23)</label>
+            <input type="number" id="jam" value="12" min="0" max="23" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="preferensi">Kategori Menu</label>
+          <select id="preferensi">
+            <option value="semua">Semua Kategori</option>
+            <option value="nasi_lauk">Nasi &amp; Lauk</option>
+            <option value="ayam_geprek">Ayam Geprek</option>
+            <option value="mie_bakso">Mie &amp; Bakso</option>
+            <option value="berkuah">Berkuah / Soto / Seblak</option>
+            <option value="sayur_hemat">Sayur / Gado-Gado</option>
+            <option value="rice_bowl">Rice Bowl</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="mode">Moda</label>
+            <select id="mode">
+              <option value="jalan_kaki">Jalan Kaki</option>
+              <option value="motor">Motor</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cuaca">Cuaca</label>
+            <select id="cuaca">
+              <option value="cerah">Cerah</option>
+              <option value="hujan_ringan">Hujan Ringan</option>
+              <option value="hujan_deras">Hujan Deras</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="lalu_lintas">Lalu Lintas</label>
+          <select id="lalu_lintas">
+            <option value="lancar">Lancar</option>
+            <option value="padat">Padat</option>
+            <option value="macet">Macet Parah</option>
+          </select>
+        </div>
+
+        <div class="checkbox-group">
+          <label class="chk"><input type="checkbox" id="wajib_pedas" /> Wajib Menu Pedas</label>
+          <label class="chk"><input type="checkbox" id="wajib_berkuah" /> Wajib Berkuah</label>
+          <label class="chk"><input type="checkbox" id="vegetarian" /> Ramah Vegetarian</label>
+        </div>
+
+        <button type="submit" class="btn-primary" id="btnSubmit">
+          Jalankan Reasoning &amp; Cari Rute
+        </button>
+      </form>
+
+      <div class="mini-card">
+        <h3>Pengali Bobot Ruas Aktif</h3>
+        <div id="multiplierBox" class="multiplier-grid"></div>
+        <div id="derivedFactsBox" class="facts-wrap"></div>
+      </div>
+    </aside>
+
+    <section class="content">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Peta Graf Jaringan Jalan (Cikole — Sekitar UMMI)</h2>
+            <p class="subtitle" id="mapCaption">Menunggu eksekusi pencarian...</p>
+          </div>
+          <div class="algo-tabs" id="algoTabs">
+            <button data-algo="A*" class="tab active">A*</button>
+            <button data-algo="UCS" class="tab">UCS</button>
+            <button data-algo="BFS" class="tab">BFS</button>
+          </div>
+        </div>
+
+        <div class="map-wrap">
+          <svg id="graphSvg" viewBox="0 0 820 420" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="legend">
+            <span><i class="dot dot-origin"></i>Kampus UMMI</span>
+            <span><i class="dot dot-goal"></i>Tujuan Terpilih</span>
+            <span><i class="dot dot-expanded"></i>Node Diekspansi</span>
+            <span><i class="line line-path"></i>Rute Terpilih</span>
+            <span><i class="line line-oneway"></i>1 Arah Motor</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-two">
+        <div class="panel">
+          <h2>Perbandingan Performa Algoritma</h2>
+          <p class="subtitle" id="cmpSubtitle">Klik salah satu rekomendasi di bawah untuk membandingkan BFS, UCS, dan A*.</p>
+          <div class="table-wrap">
+            <table id="cmpTable">
+              <thead>
+                <tr>
+                  <th>Algoritma</th>
+                  <th>Hop</th>
+                  <th>Jarak</th>
+                  <th>Waktu</th>
+                  <th>Expanded</th>
+                  <th>Frontier Maks</th>
+                  <th>Exec (ms)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div id="routeText" class="route-box"></div>
+        </div>
+
+        <div class="panel">
+          <h2>Jejak Penalaran Forward Chaining</h2>
+          <p class="subtitle">Aturan IF-THEN kondisi jalan &amp; penyesuaian bobot sebelum pencarian.</p>
+          <ul id="traceList" class="trace-list"></ul>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Kandidat Rekomendasi (<span id="recCount">0</span>)</h2>
+          <span class="subtitle">Diurutkan berdasarkan skor aturan &amp; efisiensi waktu PP + makan</span>
+        </div>
+        <div id="recList" class="cards-grid"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Kandidat Tersaring / Ditolak (<span id="rejCount">0</span>)</h2>
+        <div id="rejList" class="rej-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Mata Kuliah Kecerdasan Buatan — Teknik Informatika UMMI | Data koordinat, harga, &amp; bobot merupakan data simulasi siap diganti di <code>data/places.json</code> &amp; <code>graph_data.py</code>.
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
